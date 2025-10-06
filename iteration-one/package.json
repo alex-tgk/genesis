@@ -1,0 +1,17 @@
+{
+  "name": "genesis-interface",
+  "version": "1.0.0",
+  "description": "Interface for the Genesis AI Software Architect",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter client dev & pnpm --filter server dev",
+    "build": "pnpm --filter client build && pnpm --filter server build",
+    "start": "pnpm --filter server start",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "type-check": "pnpm -r type-check"
+  },
+  "keywords": ["genesis", "ai", "software-architect"],
+  "author": "",
+  "license": "MIT"
+}
