@@ -1,8 +1,7 @@
 #!/usr/bin/env bun
 import { spawn, execSync } from 'child_process'
-import { writeFile, readFile, mkdir } from 'fs/promises'
-import { join, dirname } from 'path'
-import { promisify } from 'util'
+import { writeFile, mkdir } from 'fs/promises'
+import { join } from 'path'
 
 interface ProjectRequest {
   id: string
@@ -168,7 +167,7 @@ You are **Genesis**, an expert AI Software Architect. Your task is to build a co
 Begin implementation now. Create all necessary files to make this a complete, working application.`
   }
 
-  private async runClaudeCode(prompt: string, request: ProjectRequest): Promise<{ success: boolean; error?: string; files?: string[] }> {
+  private async runClaudeCode(prompt: string, _request: ProjectRequest): Promise<{ success: boolean; error?: string; files?: string[] }> {
     return new Promise((resolve) => {
       try {
         // Find the correct Claude Code path
@@ -358,7 +357,7 @@ Begin implementation now. Create all necessary files to make this a complete, wo
       // For subscription users, just check if Claude CLI is working
       // Skip API credit check since they're using logged-in subscription
       try {
-        const testResult = execSync(`${claudePath} --version`, {
+        execSync(`${claudePath} --version`, {
           encoding: 'utf-8',
           stdio: 'pipe',
           timeout: 5000,

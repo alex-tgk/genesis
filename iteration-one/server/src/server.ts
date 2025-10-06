@@ -7,6 +7,7 @@ import { config } from './config';
 import { database } from './services/database';
 import { setupSocketHandlers } from './websocket/socketHandlers';
 import routes from './routes';
+import { SPARCMCPServer } from './mcp';
 
 const app = express();
 const httpServer = createServer(app);
@@ -38,10 +39,31 @@ if (config.nodeEnv === 'production') {
 // Setup WebSocket handlers
 setupSocketHandlers(io);
 
+// Initialize MCP Server (global instance)
+let mcpServer: SPARCMCPServer | null = null;
+
+export function getMCPServer(): SPARCMCPServer {
+  if (!mcpServer) {
+    throw new Error('MCP Server not initialized');
+  }
+  return mcpServer;
+}
+
 // Initialize database and start server
 async function start() {
   try {
     await database.initialize();
+
+    // Initialize MCP Server
+    if (config.anthropicApiKey) {
+      console.log('🔧 Initializing SPARC MCP Server...');
+      mcpServer = new SPARCMCPServer();
+      // Note: MCP server runs on stdio, separate from HTTP server
+      // It will be used programmatically by the orchestrator
+      console.log('✅ SPARC MCP Server initialized');
+    } else {
+      console.warn('⚠️  No Anthropic API key found - MCP server disabled');
+    }
 
     httpServer.listen(config.port, () => {
       console.log(`
@@ -51,6 +73,7 @@ async function start() {
 ║                                                       ║
 ║   Server running on http://localhost:${config.port}          ║
 ║   Environment: ${config.nodeEnv}                           ║
+║   MCP Server: ${mcpServer ? 'Enabled' : 'Disabled'}                           ║
 ║                                                       ║
 ╚═══════════════════════════════════════════════════════╝
       `);

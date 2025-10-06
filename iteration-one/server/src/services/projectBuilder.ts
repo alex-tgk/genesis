@@ -1,5 +1,4 @@
 import { Project, ProjectFile, Message } from '@genesis/shared';
-import { aiService } from './aiService';
 import { ClaudeCodeClient } from './claude-client';
 import { v4 as uuidv4 } from 'uuid';
 import * as fs from 'fs-extra';
@@ -129,80 +128,5 @@ export class ProjectBuilder {
       '.html': 'html',
     };
     return typeMap[ext] || 'text';
-  }
-
-  private async generateReadme(project: Project, packageJson: any): Promise<string> {
-    return `# ${project.name}
-
-${project.description}
-
-## Tech Stack
-
-${Object.keys(packageJson.dependencies || {}).slice(0, 5).map((dep: string) => `- ${dep}`).join('\n')}
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18+
-- pnpm
-
-### Installation
-
-\`\`\`bash
-pnpm install
-\`\`\`
-
-### Development
-
-\`\`\`bash
-pnpm dev
-\`\`\`
-
-### Build
-
-\`\`\`bash
-pnpm build
-\`\`\`
-
-### Production
-
-\`\`\`bash
-pnpm start
-\`\`\`
-
-## Project Structure
-
-\`\`\`
-${project.name}/
-├── src/           # Source code
-├── public/        # Static assets
-├── package.json   # Dependencies
-└── README.md      # This file
-\`\`\`
-
----
-
-**Built with Genesis AI Software Architect** 🤖
-
-Generated on ${new Date().toLocaleDateString()}
-`;
-  }
-
-  private async writeProjectToDisk(project: Project, files: ProjectFile[]): Promise<string> {
-    const projectSlug = project.name.toLowerCase().replace(/\s+/g, '-');
-    const projectPath = path.join(config.generatedProjectsPath, projectSlug);
-
-    // Create project directory
-    await fs.ensureDir(projectPath);
-
-    // Write all files
-    for (const file of files) {
-      const filePath = path.join(projectPath, file.path);
-      await fs.ensureDir(path.dirname(filePath));
-      await fs.writeFile(filePath, file.content, 'utf-8');
-    }
-
-    return projectPath;
   }
 }
