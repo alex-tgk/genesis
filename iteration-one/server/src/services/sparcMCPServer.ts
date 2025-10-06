@@ -5,18 +5,16 @@ import {
   ListToolsRequestSchema,
   Tool,
 } from '@modelcontextprotocol/sdk/types.js';
-import Anthropic from '@anthropic-ai/sdk';
-import { config } from '../config';
 import type { WorkBreakdown, TaskResult } from '@genesis/shared';
 import { Project } from '@genesis/shared';
+import { config } from '../config';
 
 /**
  * MCP Server exposing SPARC methodology tools
- * Provides standardized interface for Claude to coordinate project generation
+ * Uses Claude Code CLI for orchestration intelligence
  */
 export class SPARCMCPServer {
   private server: Server;
-  private anthropic: Anthropic;
 
   constructor() {
     this.server = new Server(
@@ -30,10 +28,6 @@ export class SPARCMCPServer {
         },
       }
     );
-
-    this.anthropic = new Anthropic({
-      apiKey: config.anthropicApiKey,
-    });
 
     this.setupTools();
     this.setupHandlers();
@@ -155,32 +149,33 @@ export class SPARCMCPServer {
 
   /**
    * Handle analyze_decompose tool call
-   * Claude analyzes the request and breaks it into tasks
+   * Uses Claude Code CLI to analyze and break down work
    */
   private async handleAnalyzeDecompose(args: any): Promise<string> {
     const { project, prompt } = args;
 
     const analysisPrompt = this.buildAnalysisPrompt(project, prompt);
 
-    console.log('🧠 Asking Claude to analyze and decompose work...');
+    console.log('🧠 Asking Claude Code to analyze and decompose work...');
 
-    const response = await this.callClaude(analysisPrompt);
+    // Use Claude Code CLI to get the analysis
+    const response = await this.callClaudeCode(analysisPrompt);
 
     return response;
   }
 
   /**
    * Handle review_code tool call
-   * Claude reviews work from all agents
+   * Uses Claude Code CLI to review work from all agents
    */
   private async handleReviewCode(args: any): Promise<string> {
     const { sessionId, results, breakdown } = args;
 
     const reviewPrompt = this.buildReviewPrompt(sessionId, results, breakdown);
 
-    console.log('🔍 Asking Claude to review code quality...');
+    console.log('🔍 Asking Claude Code to review code quality...');
 
-    const response = await this.callClaude(reviewPrompt);
+    const response = await this.callClaudeCode(reviewPrompt);
 
     return response;
   }
@@ -201,7 +196,7 @@ export class SPARCMCPServer {
   }
 
   /**
-   * Build analysis prompt for Claude
+   * Build analysis prompt for Claude Code
    */
   private buildAnalysisPrompt(project: Project, userPrompt: string): string {
     const projectContext = this.getProjectContextText(project);
@@ -256,7 +251,7 @@ Begin analysis:`;
   }
 
   /**
-   * Build review prompt for Claude
+   * Build review prompt for Claude Code
    */
   private buildReviewPrompt(
     sessionId: string,
@@ -343,26 +338,86 @@ Begin review:`;
   }
 
   /**
-   * Call Claude API
+   * Call Claude Code CLI using the existing client
+   * This is a lightweight wrapper that just sends a prompt
    */
-  private async callClaude(prompt: string): Promise<string> {
-    try {
-      const message = await this.anthropic.messages.create({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 8192,
-        messages: [
-          {
-            role: 'user',
-            content: prompt,
-          },
-        ],
+  private async callClaudeCode(prompt: string): Promise<string> {
+    // We'll use the Claude Code CLI in a simple "chat" mode
+    // Create a temporary workspace for this operation
+    const { spawn } = require('child_process');
+
+    return new Promise((resolve, reject) => {
+      const claudePath = this.getClaudePath();
+      if (!claudePath) {
+        reject(new Error('Claude Code CLI not found'));
+        return;
+      }
+
+      const process = spawn(claudePath, ['--dangerously-skip-permissions'], {
+        cwd: config.generatedProjectsPath,
+        stdio: ['pipe', 'pipe', 'pipe'],
       });
 
-      const textContent = message.content.find(block => block.type === 'text');
-      return textContent ? (textContent as any).text : '';
-    } catch (error) {
-      console.error('❌ Error calling Claude:', error);
-      throw error;
+      let output = '';
+      let errorOutput = '';
+
+      process.stdout?.on('data', (data: Buffer) => {
+        output += data.toString();
+      });
+
+      process.stderr?.on('data', (data: Buffer) => {
+        errorOutput += data.toString();
+      });
+
+      // Send the prompt
+      process.stdin?.write(prompt);
+      process.stdin?.end();
+
+      // Set timeout (2 minutes for analysis/review)
+      const timeoutId = setTimeout(() => {
+        if (!process.killed) {
+          process.kill('SIGTERM');
+          reject(new Error('Claude Code process timed out'));
+        }
+      }, 2 * 60 * 1000);
+
+      process.on('close', (code: number) => {
+        clearTimeout(timeoutId);
+        if (code === 0) {
+          resolve(output);
+        } else {
+          reject(new Error(`Claude Code exited with code ${code}: ${errorOutput}`));
+        }
+      });
+
+      process.on('error', (error: Error) => {
+        clearTimeout(timeoutId);
+        reject(error);
+      });
+    });
+  }
+
+  /**
+   * Get Claude Code CLI path
+   */
+  private getClaudePath(): string | null {
+    const { execSync } = require('child_process');
+
+    const claudePaths = [
+      '/usr/local/bin/claude',
+      'claude',
+      '/Users/acarroll/.claude/local/claude',
+      '/opt/homebrew/bin/claude'
+    ];
+
+    for (const path of claudePaths) {
+      try {
+        execSync(`${path} --version`, { stdio: 'ignore' });
+        return path;
+      } catch {
+        continue;
+      }
     }
+    return null;
   }
 }

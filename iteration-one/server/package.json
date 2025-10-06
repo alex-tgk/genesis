@@ -11,7 +11,6 @@
     "lint": "eslint src --ext .ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.65.0",
     "@genesis/shared": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.19.1",
     "archiver": "^6.0.1",

@@ -9,7 +9,6 @@ export const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   dbPath: process.env.DB_PATH || path.join(__dirname, '../../../cache-db'),
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
-  anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
   generatedProjectsPath: path.join(__dirname, '../../../generated-projects'),
 
   // Redis configuration
