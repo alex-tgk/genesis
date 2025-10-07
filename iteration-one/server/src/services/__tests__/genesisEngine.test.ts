@@ -131,7 +131,7 @@ describe('GenesisEngine', () => {
     });
 
     it('should save project to database', async () => {
-      const project = await genesisEngine.createProject('test');
+      await genesisEngine.createProject('test');
 
       expect(mockSaveProject).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -233,7 +233,7 @@ describe('GenesisEngine', () => {
   });
 
   describe('processMessage', () => {
-    const mockProject: Project = {
+    const createMockProject = (): Project => ({
       id: 'project-1',
       name: 'Test Project',
       description: 'A test project',
@@ -244,10 +244,10 @@ describe('GenesisEngine', () => {
       agents: [],
       files: [],
       chatHistory: [],
-    };
+    });
 
     beforeEach(() => {
-      mockGetProject.mockResolvedValue(mockProject);
+      mockGetProject.mockImplementation(() => Promise.resolve(createMockProject()));
     });
 
     it('should throw error if project not found', async () => {
@@ -259,7 +259,7 @@ describe('GenesisEngine', () => {
     });
 
     it('should create user message', async () => {
-      const response = await genesisEngine.processMessage('project-1', 'Hello');
+      await genesisEngine.processMessage('project-1', 'Hello');
 
       expect(mockSaveProject).toHaveBeenCalled();
       const savedProject = mockSaveProject.mock.calls[0][0];
@@ -371,7 +371,7 @@ describe('GenesisEngine', () => {
       };
 
       mockGetProject.mockResolvedValue({
-        ...mockProject,
+        ...createMockProject(),
         chatHistory: [existingMessage],
       });
 

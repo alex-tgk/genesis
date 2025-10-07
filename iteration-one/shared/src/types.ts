@@ -94,3 +94,72 @@ export interface TestResults {
   failed: number;
   details: any;
 }
+
+// Git types
+export interface GitCommit {
+  hash: string;
+  message: string;
+  author: string;
+  date: string | Date;
+  filesChanged?: string[];
+  prompt?: string;
+}
+
+export interface GitStatus {
+  branch: string;
+  ahead: number;
+  behind: number;
+  staged: string[];
+  unstaged: string[];
+  untracked: string[];
+}
+
+export interface GitHistoryResponse {
+  history: GitCommit[];
+}
+
+export interface GitStatusResponse {
+  status: GitStatus;
+}
+
+// Container types
+export type ContainerStatus = 'creating' | 'running' | 'stopped' | 'failed';
+
+export interface ContainerInfo {
+  containerId: string;
+  projectId: string;
+  port: number;
+  status: ContainerStatus;
+  url?: string;
+  error?: string;
+}
+
+export interface ContainerAvailability {
+  available: boolean;
+  version?: string;
+  error?: string;
+}
+
+export interface StartContainerRequest {
+  port?: number;
+  env?: Record<string, string>;
+}
+
+export interface StartContainerResponse {
+  success: boolean;
+  container?: ContainerInfo;
+  error?: string;
+}
+
+export interface ContainerStatusResponse {
+  status?: 'not_started';
+  container?: ContainerInfo;
+}
+
+export interface ContainerLogsResponse {
+  logs: string;
+}
+
+export interface ContainersListResponse {
+  containers: ContainerInfo[];
+}

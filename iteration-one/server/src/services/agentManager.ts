@@ -19,7 +19,7 @@ export class AgentManager {
   }
 
   getAgent(agents: Agent[], role: string): Agent | undefined {
-    return agents.find(agent => agent.role === role);
+    return agents.find(agent => agent && agent.role === role);
   }
 }
 

@@ -8,6 +8,9 @@ import AgentStatusPanel from '../components/AgentStatusPanel';
 import ActivityFeed from '../components/ActivityFeed';
 import FileExplorer from '../components/FileExplorer';
 import ChatInterface from '../components/ChatInterface';
+import { GitHistory } from '../components/GitHistory';
+import { ContainerPreview } from '../components/ContainerPreview';
+import { ContainerLogs } from '../components/ContainerLogs';
 import {
   ArrowLeft,
   Download,
@@ -23,8 +26,8 @@ export default function ProjectDetailPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState<'activity' | 'chat' | 'files'>(
-    'activity'
+  const [activeTab, setActiveTab] = useState<'builder' | 'preview' | 'history' | 'console' | 'files'>(
+    'builder'
   );
 
   const { currentProject, setCurrentProject, isConnected, addMessage } =
@@ -229,16 +232,28 @@ export default function ProjectDetailPage() {
           {/* Tabs */}
           <div className="tabs tabs-boxed bg-base-200 border-b border-base-300 p-2">
             <button
-              className={`tab ${activeTab === 'activity' ? 'tab-active' : ''}`}
-              onClick={() => setActiveTab('activity')}
+              className={`tab ${activeTab === 'builder' ? 'tab-active' : ''}`}
+              onClick={() => setActiveTab('builder')}
             >
-              Activity Feed
+              Builder
             </button>
             <button
-              className={`tab ${activeTab === 'chat' ? 'tab-active' : ''}`}
-              onClick={() => setActiveTab('chat')}
+              className={`tab ${activeTab === 'preview' ? 'tab-active' : ''}`}
+              onClick={() => setActiveTab('preview')}
             >
-              Chat
+              Preview
+            </button>
+            <button
+              className={`tab ${activeTab === 'history' ? 'tab-active' : ''}`}
+              onClick={() => setActiveTab('history')}
+            >
+              History
+            </button>
+            <button
+              className={`tab ${activeTab === 'console' ? 'tab-active' : ''}`}
+              onClick={() => setActiveTab('console')}
+            >
+              Console
             </button>
             <button
               className={`tab ${activeTab === 'files' ? 'tab-active' : ''}`}
@@ -250,16 +265,49 @@ export default function ProjectDetailPage() {
 
           {/* Tab Content */}
           <div className="flex-1 overflow-hidden">
-            {activeTab === 'activity' && (
-              <ActivityFeed messages={currentProject.chatHistory} />
+            {activeTab === 'builder' && (
+              <div className="flex h-full">
+                <div className="flex-1 flex flex-col">
+                  {/* Activity/Chat sub-tabs */}
+                  <div className="tabs tabs-sm bg-base-100 border-b border-base-300 p-1">
+                    <button
+                      className="tab tab-active"
+                      onClick={() => {}}
+                    >
+                      Activity
+                    </button>
+                    <button
+                      className="tab"
+                      onClick={() => {}}
+                    >
+                      Chat
+                    </button>
+                  </div>
+                  <div className="flex-1 overflow-hidden">
+                    <ActivityFeed messages={currentProject.chatHistory} />
+                  </div>
+                  <div className="border-t border-base-300">
+                    <ChatInterface
+                      messages={[]}
+                      onSendMessage={handleSendMessage}
+                      isLoading={isSendingMessage}
+                      disabled={currentProject.status === 'completed' || currentProject.status === 'failed'}
+                    />
+                  </div>
+                </div>
+              </div>
             )}
-            {activeTab === 'chat' && (
-              <ChatInterface
-                messages={currentProject.chatHistory}
-                onSendMessage={handleSendMessage}
-                isLoading={isSendingMessage}
-                disabled={currentProject.status === 'completed' || currentProject.status === 'failed'}
+            {activeTab === 'preview' && (
+              <ContainerPreview
+                projectId={projectId || ''}
+                projectPath={`/generated-projects/${projectId}`}
               />
+            )}
+            {activeTab === 'history' && (
+              <GitHistory projectId={projectId || ''} />
+            )}
+            {activeTab === 'console' && (
+              <ContainerLogs projectId={projectId || ''} />
             )}
             {activeTab === 'files' && (
               <FileExplorer files={currentProject.files} />

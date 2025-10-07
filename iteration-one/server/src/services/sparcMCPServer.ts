@@ -8,6 +8,7 @@ import {
 import type { WorkBreakdown, TaskResult } from '@genesis/shared';
 import { Project } from '@genesis/shared';
 import { config } from '../config';
+import { spawn, execSync } from 'child_process';
 
 /**
  * MCP Server exposing SPARC methodology tools
@@ -161,7 +162,28 @@ export class SPARCMCPServer {
     // Use Claude Code CLI to get the analysis
     const response = await this.callClaudeCode(analysisPrompt);
 
-    return response;
+    // Validate JSON response
+    try {
+      const parsed = JSON.parse(response);
+
+      // Validate required fields for work breakdown
+      if (!parsed.analysis || !Array.isArray(parsed.tasks)) {
+        throw new Error('Invalid response structure: missing analysis or tasks array');
+      }
+
+      // Validate each task has required fields
+      for (const task of parsed.tasks) {
+        if (!task.id || !task.description || !task.complexity) {
+          throw new Error('Invalid task structure: missing required fields');
+        }
+      }
+
+      console.log(`✅ Validated work breakdown: ${parsed.tasks.length} tasks`);
+      return response;
+    } catch (error) {
+      console.error('❌ Failed to parse or validate Claude response:', error);
+      throw new Error(`Claude returned invalid JSON response: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   /**
@@ -341,10 +363,40 @@ Begin review:`;
    * Call Claude Code CLI using the existing client
    * This is a lightweight wrapper that just sends a prompt
    */
-  private async callClaudeCode(prompt: string): Promise<string> {
+  private async callClaudeCode(prompt: string, maxRetries = 3): Promise<string> {
+    let lastError: Error | undefined;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        console.log(`🔄 Attempt ${attempt}/${maxRetries} to call Claude Code CLI...`);
+
+        const result = await this.executeClaudeCode(prompt);
+
+        console.log(`✅ Claude Code CLI responded successfully`);
+        return result;
+      } catch (error) {
+        lastError = error as Error;
+        console.warn(`❌ Attempt ${attempt}/${maxRetries} failed:`, error);
+
+        if (attempt < maxRetries) {
+          // Exponential backoff
+          const delay = Math.min(1000 * Math.pow(2, attempt - 1), 10000);
+          console.log(`⏳ Retrying in ${delay}ms...`);
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
+    }
+
+    console.error('❌ All retry attempts failed');
+    throw lastError || new Error('Failed to call Claude Code CLI');
+  }
+
+  /**
+   * Execute Claude Code CLI (single attempt)
+   */
+  private async executeClaudeCode(prompt: string): Promise<string> {
     // We'll use the Claude Code CLI in a simple "chat" mode
     // Create a temporary workspace for this operation
-    const { spawn } = require('child_process');
 
     return new Promise((resolve, reject) => {
       const claudePath = this.getClaudePath();
@@ -401,7 +453,6 @@ Begin review:`;
    * Get Claude Code CLI path
    */
   private getClaudePath(): string | null {
-    const { execSync } = require('child_process');
 
     const claudePaths = [
       '/usr/local/bin/claude',

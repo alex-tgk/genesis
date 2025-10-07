@@ -22,9 +22,16 @@ export class RedisCoordination {
       port: config.redisPort,
       password: config.redisPassword,
       retryStrategy: (times) => {
+        if (times > 3) {
+          console.error('❌ Redis connection failed after 3 retries');
+          return null; // Stop retrying
+        }
         const delay = Math.min(times * 50, 2000);
         return delay;
       },
+      maxRetriesPerRequest: 3,
+      enableOfflineQueue: false, // Fail fast if Redis is down
+      lazyConnect: false,
     });
 
     // Separate connection for pub/sub
@@ -32,6 +39,12 @@ export class RedisCoordination {
       host: config.redisHost,
       port: config.redisPort,
       password: config.redisPassword,
+      retryStrategy: (times) => {
+        if (times > 3) {
+          return null;
+        }
+        return Math.min(times * 50, 2000);
+      },
     });
 
     this.redis.on('error', (err) => {
@@ -39,7 +52,11 @@ export class RedisCoordination {
     });
 
     this.redis.on('connect', () => {
-      console.log('✅ Connected to Redis');
+      console.log('✅ Redis connected successfully');
+    });
+
+    this.redis.on('ready', () => {
+      console.log('✅ Redis ready to accept commands');
     });
   }
 
@@ -72,11 +89,11 @@ export class RedisCoordination {
         files: JSON.stringify(task.files),
         dependencies: JSON.stringify(task.dependencies),
         status: 'pending',
-        assignedTo: null,
-        workspaceId: null,
+        assignedTo: '',
+        workspaceId: '',
       };
 
-      await this.redis.hset(taskKey, taskData as any);
+      await this.redis.hset(taskKey, taskData);
 
       // Add to priority queue (high complexity = higher priority)
       const priority =
@@ -196,18 +213,34 @@ export class RedisCoordination {
 
   /**
    * Subscribe to session events
+   * Returns cleanup function to remove listener and unsubscribe
    */
   async subscribeToSession(
     sessionId: string,
     callback: (event: any) => void
-  ): Promise<void> {
-    await this.pubsub.subscribe(`genesis:session:${sessionId}:events`);
+  ): Promise<() => void> {
+    const channel = `genesis:session:${sessionId}:events`;
+    await this.pubsub.subscribe(channel);
 
-    this.pubsub.on('message', (channel, message) => {
-      if (channel === `genesis:session:${sessionId}:events`) {
-        callback(JSON.parse(message));
+    const messageHandler = (ch: string, message: string) => {
+      if (ch === channel) {
+        try {
+          callback(JSON.parse(message));
+        } catch (error) {
+          console.error('❌ Error parsing session event:', error);
+        }
       }
-    });
+    };
+
+    this.pubsub.on('message', messageHandler);
+
+    // Return cleanup function
+    return () => {
+      this.pubsub.off('message', messageHandler);
+      this.pubsub.unsubscribe(channel).catch((err) => {
+        console.error('❌ Error unsubscribing from channel:', err);
+      });
+    };
   }
 
   /**
@@ -239,16 +272,35 @@ export class RedisCoordination {
 
   /**
    * Clean up session data
+   * Uses SCAN instead of KEYS to avoid blocking Redis in production
    */
   async cleanupSession(sessionId: string): Promise<void> {
     const pattern = `genesis:*${sessionId}*`;
-    const keys = await this.redis.keys(pattern);
+    const keysToDelete: string[] = [];
+    let cursor = '0';
 
-    if (keys.length > 0) {
-      await this.redis.del(...keys);
+    // Use SCAN to iterate through keys without blocking
+    do {
+      const [newCursor, keys] = await this.redis.scan(
+        cursor,
+        'MATCH',
+        pattern,
+        'COUNT',
+        100
+      );
+      cursor = newCursor;
+      keysToDelete.push(...keys);
+    } while (cursor !== '0');
+
+    // Delete in batches to avoid blocking
+    if (keysToDelete.length > 0) {
+      for (let i = 0; i < keysToDelete.length; i += 100) {
+        const batch = keysToDelete.slice(i, i + 100);
+        await this.redis.del(...batch);
+      }
     }
 
-    console.log(`🗑️  Cleaned up session ${sessionId}`);
+    console.log(`🗑️  Cleaned up ${keysToDelete.length} keys for session ${sessionId}`);
   }
 
   /**

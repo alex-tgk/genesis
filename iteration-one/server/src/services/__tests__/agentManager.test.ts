@@ -203,7 +203,7 @@ describe('AgentManager', () => {
       const duplicateAgents = [
         { role: 'Backend', id: 'backend-1' },
         { role: 'Backend', id: 'backend-2' },
-      ];
+      ] as any;
 
       const agent = agentManager.getAgent(duplicateAgents, 'Backend');
 

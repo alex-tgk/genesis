@@ -34,8 +34,8 @@ describe('SPARCMCPServer', () => {
   });
 
   describe('initialization', () => {
-    it('should create server with correct capabilities', () => {
-      const { Server } = require('@modelcontextprotocol/sdk/server/index.js');
+    it('should create server with correct capabilities', async () => {
+      const { Server } = await import('@modelcontextprotocol/sdk/server/index.js');
 
       expect(Server).toHaveBeenCalledWith(
         {
@@ -130,9 +130,16 @@ describe('SPARCMCPServer', () => {
         ],
       };
 
+      const mockResponse = JSON.stringify({
+        analysis: 'Adding shopping cart feature',
+        tasks: [],
+        totalEstimatedTime: '5 minutes',
+        parallelizable: true,
+      });
+
       const callClaudeCodeSpy = jest
         .spyOn(sparcServer as any, 'callClaudeCode')
-        .mockResolvedValue('{}');
+        .mockResolvedValue(mockResponse);
 
       await sparcServer.callTool('analyze_decompose', {
         project,
@@ -368,9 +375,16 @@ describe('SPARCMCPServer', () => {
         chatHistory: [],
       };
 
+      const mockResponse = JSON.stringify({
+        analysis: 'Building feature',
+        tasks: [],
+        totalEstimatedTime: '5 minutes',
+        parallelizable: true,
+      });
+
       const callClaudeCodeSpy = jest
         .spyOn(sparcServer as any, 'callClaudeCode')
-        .mockResolvedValue('{}');
+        .mockResolvedValue(mockResponse);
 
       await sparcServer.callTool('analyze_decompose', {
         project,
@@ -437,9 +451,16 @@ describe('SPARCMCPServer', () => {
         files,
       };
 
+      const mockResponse = JSON.stringify({
+        analysis: 'Test analysis',
+        tasks: [],
+        totalEstimatedTime: '5 minutes',
+        parallelizable: true,
+      });
+
       const callClaudeCodeSpy = jest
         .spyOn(sparcServer as any, 'callClaudeCode')
-        .mockResolvedValue('{}');
+        .mockResolvedValue(mockResponse);
 
       await sparcServer.callTool('analyze_decompose', {
         project,
@@ -454,7 +475,7 @@ describe('SPARCMCPServer', () => {
 
   describe('start', () => {
     it('should connect server with stdio transport', async () => {
-      const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
+      const { StdioServerTransport } = await import('@modelcontextprotocol/sdk/server/stdio.js');
 
       await sparcServer.start();
 

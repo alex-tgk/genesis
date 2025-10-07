@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { websocketService } from '../services/websocket';
 import { useProjectStore } from '../store/projectStore';
-import { SPARCPhase, Agent, ProjectFile } from '@genesis/shared';
+import { useGitStore } from '../store/gitStore';
+import { useContainerStore } from '../store/containerStore';
+import { SPARCPhase, Agent, ProjectFile, GitCommit, ContainerInfo } from '@genesis/shared';
 
 export function useWebSocket(projectId: string | null) {
   const {
@@ -11,6 +13,9 @@ export function useWebSocket(projectId: string | null) {
     addOrUpdateFile,
     setConnected,
   } = useProjectStore();
+
+  const { addCommit, setGitStatus } = useGitStore();
+  const { setContainer, updateContainerStatus, appendLogs } = useContainerStore();
 
   useEffect(() => {
     websocketService.connect();
@@ -85,6 +90,59 @@ export function useWebSocket(projectId: string | null) {
       }
     };
 
+    // Git event handlers
+    const handleGitInitialized = (data: { projectId: string }) => {
+      if (data.projectId === projectId) {
+        console.log('Git initialized for project');
+      }
+    };
+
+    const handleGitCommitted = (data: { projectId: string; commit: GitCommit }) => {
+      if (data.projectId === projectId) {
+        addCommit(data.commit);
+      }
+    };
+
+    const handleGitRollback = (data: { projectId: string; commitHash: string }) => {
+      if (data.projectId === projectId) {
+        console.log('Project rolled back to:', data.commitHash);
+        // Could show a notification here
+      }
+    };
+
+    // Container event handlers
+    const handleContainerCreating = (data: { projectId: string; info: ContainerInfo }) => {
+      if (data.projectId === projectId) {
+        setContainer(projectId, data.info);
+      }
+    };
+
+    const handleContainerRunning = (data: { projectId: string; info: ContainerInfo }) => {
+      if (data.projectId === projectId) {
+        setContainer(projectId, data.info);
+      }
+    };
+
+    const handleContainerStopped = (data: { projectId: string }) => {
+      if (data.projectId === projectId) {
+        updateContainerStatus(projectId, 'stopped');
+      }
+    };
+
+    const handleContainerFailed = (data: { projectId: string; error: string }) => {
+      if (data.projectId === projectId) {
+        updateContainerStatus(projectId, 'failed');
+        console.error('Container failed:', data.error);
+      }
+    };
+
+    const handleContainerLogs = (data: { projectId: string; logs: string }) => {
+      if (data.projectId === projectId) {
+        appendLogs(projectId, data.logs);
+      }
+    };
+
+    // Register all event handlers
     websocketService.on('phase:start', handlePhaseStart);
     websocketService.on('phase:complete', handlePhaseComplete);
     websocketService.on('agent:update', handleAgentUpdate);
@@ -94,8 +152,22 @@ export function useWebSocket(projectId: string | null) {
     websocketService.on('project:complete', handleProjectComplete);
     websocketService.on('project:error', handleProjectError);
 
+    // Git events
+    websocketService.on('git:initialized', handleGitInitialized);
+    websocketService.on('git:committed', handleGitCommitted);
+    websocketService.on('git:rollback', handleGitRollback);
+
+    // Container events
+    websocketService.on('container:creating', handleContainerCreating);
+    websocketService.on('container:running', handleContainerRunning);
+    websocketService.on('container:stopped', handleContainerStopped);
+    websocketService.on('container:failed', handleContainerFailed);
+    websocketService.on('container:logs', handleContainerLogs);
+
     return () => {
       websocketService.unsubscribeFromProject(projectId);
+
+      // Remove all event handlers
       websocketService.off('phase:start', handlePhaseStart);
       websocketService.off('phase:complete', handlePhaseComplete);
       websocketService.off('agent:update', handleAgentUpdate);
@@ -104,6 +176,18 @@ export function useWebSocket(projectId: string | null) {
       websocketService.off('message:new', handleMessageNew);
       websocketService.off('project:complete', handleProjectComplete);
       websocketService.off('project:error', handleProjectError);
+
+      // Remove git event handlers
+      websocketService.off('git:initialized', handleGitInitialized);
+      websocketService.off('git:committed', handleGitCommitted);
+      websocketService.off('git:rollback', handleGitRollback);
+
+      // Remove container event handlers
+      websocketService.off('container:creating', handleContainerCreating);
+      websocketService.off('container:running', handleContainerRunning);
+      websocketService.off('container:stopped', handleContainerStopped);
+      websocketService.off('container:failed', handleContainerFailed);
+      websocketService.off('container:logs', handleContainerLogs);
     };
-  }, [projectId, updateProject, updateAgent, addMessage, addOrUpdateFile]);
+  }, [projectId, updateProject, updateAgent, addMessage, addOrUpdateFile, addCommit, setGitStatus, setContainer, updateContainerStatus, appendLogs]);
 }

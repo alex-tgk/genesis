@@ -89,16 +89,6 @@ export interface GitCommitData {
   timestamp: number;
 }
 
-export interface GitCommit {
-  hash: string;
-  shortHash: string;
-  author: string;
-  email: string;
-  timestamp: number;
-  message: string;
-  prompt?: string;
-}
-
 export interface RedisTaskData {
   sessionId: string;
   description: string;

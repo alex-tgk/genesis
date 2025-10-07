@@ -33,25 +33,29 @@ describe('RedisCoordination', () => {
       subscribe: jest.fn().mockResolvedValue(1),
       hget: jest.fn(),
       hdel: jest.fn().mockResolvedValue(1),
-      keys: jest.fn(),
+      scan: jest.fn(),
       del: jest.fn().mockResolvedValue(1),
       quit: jest.fn().mockResolvedValue('OK'),
       on: jest.fn(),
+      off: jest.fn(),
+      unsubscribe: jest.fn().mockResolvedValue(1),
     } as any;
 
     mockPubsub = {
       publish: jest.fn().mockResolvedValue(1),
       subscribe: jest.fn().mockResolvedValue(1),
       on: jest.fn(),
+      off: jest.fn(),
+      unsubscribe: jest.fn().mockResolvedValue(1),
       quit: jest.fn().mockResolvedValue('OK'),
     } as any;
 
-    // Mock the Redis constructor
-    (Redis as unknown as jest.Mock).mockImplementation((options) => {
-      if (options.retryStrategy) {
-        return mockRedis;
-      }
-      return mockPubsub;
+    // Mock the Redis constructor to return different instances
+    let callCount = 0;
+    (Redis as unknown as jest.Mock).mockImplementation(() => {
+      callCount++;
+      // First call is redis, second is pubsub
+      return callCount === 1 ? mockRedis : mockPubsub;
     });
 
     redisCoordination = new RedisCoordination();
@@ -436,15 +440,18 @@ describe('RedisCoordination', () => {
       );
     });
 
-    it('should subscribe to session events', async () => {
+    it('should subscribe to session events and return cleanup function', async () => {
       const sessionId = 'test-session-14';
       const callback = jest.fn();
 
-      await redisCoordination.subscribeToSession(sessionId, callback);
+      const cleanup = await redisCoordination.subscribeToSession(sessionId, callback);
 
       expect(mockPubsub.subscribe).toHaveBeenCalledWith(
         `genesis:session:${sessionId}:events`
       );
+
+      // Cleanup should be a function
+      expect(typeof cleanup).toBe('function');
 
       // Simulate message received
       const messageHandler = mockPubsub.on.mock.calls.find(
@@ -460,21 +467,68 @@ describe('RedisCoordination', () => {
         expect(callback).toHaveBeenCalledWith(event);
       }
     });
+
+    it('should cleanup listener when cleanup function is called', async () => {
+      const sessionId = 'test-session-cleanup';
+      const callback = jest.fn();
+
+      const cleanup = await redisCoordination.subscribeToSession(sessionId, callback);
+
+      // Call cleanup
+      cleanup();
+
+      // Should remove listener and unsubscribe
+      expect(mockPubsub.off).toHaveBeenCalled();
+      expect(mockPubsub.unsubscribe).toHaveBeenCalledWith(
+        `genesis:session:${sessionId}:events`
+      );
+    });
+
+    it('should handle JSON parse errors in message handler', async () => {
+      const sessionId = 'test-session-error';
+      const callback = jest.fn();
+
+      await redisCoordination.subscribeToSession(sessionId, callback);
+
+      const messageHandler = mockPubsub.on.mock.calls.find(
+        (call) => call[0] === 'message'
+      )?.[1];
+
+      // Send invalid JSON
+      messageHandler?.(`genesis:session:${sessionId}:events`, 'invalid-json');
+
+      // Callback should not be called
+      expect(callback).not.toHaveBeenCalled();
+    });
   });
 
   describe('cleanupSession', () => {
-    it('should delete all session-related keys', async () => {
+    it('should use SCAN to delete session-related keys without blocking', async () => {
       const sessionId = 'test-session-15';
 
-      mockRedis.keys.mockResolvedValue([
-        `genesis:session:${sessionId}:meta`,
-        `genesis:session:${sessionId}:tasks`,
-        `genesis:task:task-1`,
-      ]);
+      // Mock SCAN to return keys in multiple iterations
+      mockRedis.scan
+        .mockResolvedValueOnce([
+          '123', // cursor
+          [`genesis:session:${sessionId}:meta`, `genesis:session:${sessionId}:tasks`]
+        ])
+        .mockResolvedValueOnce([
+          '0', // cursor = 0 means done
+          [`genesis:task:task-1`]
+        ]);
 
       await redisCoordination.cleanupSession(sessionId);
 
-      expect(mockRedis.keys).toHaveBeenCalledWith(`genesis:*${sessionId}*`);
+      // Should use SCAN, not KEYS
+      expect(mockRedis.scan).toHaveBeenCalledWith(
+        '0',
+        'MATCH',
+        `genesis:*${sessionId}*`,
+        'COUNT',
+        100
+      );
+
+      // Should delete all found keys
       expect(mockRedis.del).toHaveBeenCalledWith(
         `genesis:session:${sessionId}:meta`,
         `genesis:session:${sessionId}:tasks`,
@@ -482,14 +536,27 @@ describe('RedisCoordination', () => {
       );
     });
 
-    it('should handle empty result from keys command', async () => {
+    it('should handle empty result from SCAN', async () => {
       const sessionId = 'test-session-16';
 
-      mockRedis.keys.mockResolvedValue([]);
+      mockRedis.scan.mockResolvedValue(['0', []]);
 
       await redisCoordination.cleanupSession(sessionId);
 
       expect(mockRedis.del).not.toHaveBeenCalled();
+    });
+
+    it('should delete keys in batches of 100', async () => {
+      const sessionId = 'test-session-17';
+
+      // Create 250 keys to test batching
+      const keys = Array.from({ length: 250 }, (_, i) => `genesis:task:${i}`);
+      mockRedis.scan.mockResolvedValue(['0', keys]);
+
+      await redisCoordination.cleanupSession(sessionId);
+
+      // Should call del 3 times (100 + 100 + 50)
+      expect(mockRedis.del).toHaveBeenCalledTimes(3);
     });
   });
 

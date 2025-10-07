@@ -74,7 +74,7 @@ export class GenesisEngine {
   }
 
   private generateProjectName(prompt: string): string {
-    const words = prompt.split(' ').slice(0, 3);
+    const words = prompt.trim().split(/\s+/).filter(w => w.length > 0).slice(0, 3);
     return words
       .map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
       .join(' ');

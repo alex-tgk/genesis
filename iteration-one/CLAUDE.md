@@ -2,6 +2,26 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+---
+
+## 🚨 IMPORTANT: Agent Coordination Requirements
+
+**Before making ANY changes, you MUST:**
+
+1. ✅ **Read:** `AGENT_COORDINATION_GUIDE.md` - Full coordination protocol
+2. ✅ **Review:** `.agent-standards.md` - Quick reference standards
+3. ✅ **Run Tests:** `pnpm test` - Ensure clean baseline
+4. ✅ **Check Coordination:** Verify no conflicts with other agents
+5. ✅ **Use SPARC:** For complex features (see guidelines below)
+
+**Key Files:**
+- `AGENT_COORDINATION_GUIDE.md` - Complete coordination and testing guide
+- `.agent-standards.md` - Quick reference for all agents
+- `CODE_REVIEW.md` - Known issues and code quality standards
+- `COMPREHENSIVE_TEST_REPORT.md` - Test suite documentation
+
+---
+
 ## Project Overview
 
 This is the "iteration-one" project within the genesis repository. The codebase is currently in early stages with minimal structure in place.

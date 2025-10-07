@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { ProjectFile } from '@genesis/shared';
 import {
   File,
@@ -9,8 +9,10 @@ import {
   FileCode,
   FileJson,
   FileText,
+  Palette,
 } from 'lucide-react';
 import { Highlight, themes } from 'prism-react-renderer';
+import { draculaTheme } from '../themes/dracula';
 
 interface FileExplorerProps {
   files: ProjectFile[];
@@ -184,8 +186,33 @@ function TreeNodeComponent({
 
 export default function FileExplorer({ files }: FileExplorerProps) {
   const [selectedFile, setSelectedFile] = useState<ProjectFile | null>(null);
+  const [currentTheme, setCurrentTheme] = useState<'dracula' | 'nightOwl' | 'github' | 'vsDark'>(() => {
+    // Load theme from localStorage or default to dracula
+    const saved = localStorage.getItem('codeEditorTheme');
+    return (saved as any) || 'dracula';
+  });
 
   const tree = useMemo(() => buildTree(files), [files]);
+
+  // Save theme preference to localStorage
+  useEffect(() => {
+    localStorage.setItem('codeEditorTheme', currentTheme);
+  }, [currentTheme]);
+
+  const getTheme = () => {
+    switch (currentTheme) {
+      case 'dracula':
+        return draculaTheme;
+      case 'nightOwl':
+        return themes.nightOwl;
+      case 'github':
+        return themes.github;
+      case 'vsDark':
+        return themes.vsDark;
+      default:
+        return draculaTheme;
+    }
+  };
 
   return (
     <div className="flex h-full">
@@ -221,29 +248,86 @@ export default function FileExplorer({ files }: FileExplorerProps) {
           <>
             {/* File Header */}
             <div className="p-4 border-b border-base-300 bg-base-200">
-              <div className="flex items-center gap-2">
-                {(() => {
-                  const FileIcon = getFileIcon(selectedFile.path);
-                  return <FileIcon className="w-4 h-4" />;
-                })()}
-                <span className="text-sm font-medium">{selectedFile.path}</span>
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    {(() => {
+                      const FileIcon = getFileIcon(selectedFile.path);
+                      return <FileIcon className="w-4 h-4" />;
+                    })()}
+                    <span className="text-sm font-medium">{selectedFile.path}</span>
+                  </div>
+                  <p className="text-xs text-base-content/50 mt-1">
+                    {selectedFile.type}
+                  </p>
+                </div>
+                {/* Theme Selector */}
+                <div className="dropdown dropdown-end">
+                  <label tabIndex={0} className="btn btn-sm btn-ghost gap-2">
+                    <Palette className="w-4 h-4" />
+                    <span className="capitalize">{currentTheme === 'vsDark' ? 'VS Dark' : currentTheme === 'nightOwl' ? 'Night Owl' : currentTheme}</span>
+                  </label>
+                  <ul tabIndex={0} className="dropdown-content z-[1] menu p-2 shadow bg-base-100 rounded-box w-52 border border-base-300">
+                    <li>
+                      <button
+                        onClick={() => setCurrentTheme('dracula')}
+                        className={currentTheme === 'dracula' ? 'active' : ''}
+                      >
+                        <span className="w-3 h-3 rounded-full bg-purple-600"></span>
+                        Dracula
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => setCurrentTheme('nightOwl')}
+                        className={currentTheme === 'nightOwl' ? 'active' : ''}
+                      >
+                        <span className="w-3 h-3 rounded-full bg-blue-900"></span>
+                        Night Owl
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => setCurrentTheme('github')}
+                        className={currentTheme === 'github' ? 'active' : ''}
+                      >
+                        <span className="w-3 h-3 rounded-full bg-gray-200"></span>
+                        GitHub Light
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        onClick={() => setCurrentTheme('vsDark')}
+                        className={currentTheme === 'vsDark' ? 'active' : ''}
+                      >
+                        <span className="w-3 h-3 rounded-full bg-gray-800"></span>
+                        VS Dark
+                      </button>
+                    </li>
+                  </ul>
+                </div>
               </div>
-              <p className="text-xs text-base-content/50 mt-1">
-                {selectedFile.type}
-              </p>
             </div>
 
             {/* Code Content with Syntax Highlighting */}
-            <div className="flex-1 overflow-auto bg-base-100">
+            <div
+              className="flex-1 overflow-auto"
+              style={{
+                backgroundColor: currentTheme === 'dracula' ? '#282a36' :
+                                currentTheme === 'github' ? '#ffffff' :
+                                currentTheme === 'vsDark' ? '#1e1e1e' :
+                                '#011627' // nightOwl background
+              }}
+            >
               <Highlight
-                theme={themes.nightOwl}
+                theme={getTheme()}
                 code={selectedFile.content}
                 language={getLanguage(selectedFile.path)}
               >
                 {({ className, style, tokens, getLineProps, getTokenProps }) => (
                   <pre
                     className={`${className} text-xs p-4 m-0`}
-                    style={{ ...style, background: 'transparent' }}
+                    style={{ ...style }}
                   >
                     {tokens.map((line, i) => (
                       <div key={i} {...getLineProps({ line })}>

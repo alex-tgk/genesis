@@ -404,7 +404,7 @@ Begin implementation now. Create all necessary files to make this a complete, wo
 
   private extractCreatedFiles(output: string): string[] {
     // Extract file paths from Claude's output
-    const filePattern = /(?:Created|Writing|Wrote)\s+(?:file\s+)?[\'\"]?([^\s\'"]+\.(?:ts|tsx|js|jsx|json|md|css|html))[\'\"]?/gi
+    const filePattern = /(?:Created|Writing|Wrote)\s+(?:file\s+)?['"]?([^\s'"]+\.(?:ts|tsx|js|jsx|json|md|css|html))['"]?/gi
     const matches = output.matchAll(filePattern)
     const files: string[] = []
 

@@ -255,6 +255,7 @@ export class MasterOrchestrator {
   ): Promise<TaskResult[]> {
     const results: TaskResult[] = [];
 
+    // eslint-disable-next-line no-constant-condition
     while (true) {
       // Pull next task matching complexity from queue
       const taskData = await this.redis.pullNextTask(sessionId, instance.complexity);
